@@ -1,5 +1,6 @@
 """Watch a UWaterloo Schedule of Classes section for seats actually open to you."""
-import json, os, re, sys, urllib.request
+import json, os, re, smtplib, ssl, sys, urllib.error, urllib.request
+from email.message import EmailMessage
 from pathlib import Path
 from bs4 import BeautifulSoup
 
@@ -37,6 +38,26 @@ def open_seats(sec, reserves):
     return (sec["cap"] - sec["tot"]) - unfilled_reserved
 
 
+def fetch(url):
+    """Fetch the public schedule page. Try normal SSL verification first; if the
+    server's certificate chain is incomplete (common on this host), retry without
+    verification. Safe here: public read-only data, no credentials sent."""
+    def get(context=None):
+        with urllib.request.urlopen(url, timeout=30, context=context) as r:
+            return r.read().decode("utf-8", "replace")
+    try:
+        return get()
+    except urllib.error.URLError as e:
+        if not isinstance(e.reason, ssl.SSLCertVerificationError):
+            raise
+        print("WARNING: certificate verification failed; retrying unverified "
+              "(public read-only page, no credentials involved).")
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        return get(ctx)
+
+
 def describe(state):
     s, rs = state["sec"], state["reserves"]
     lines = [f"{SECTION}: {s['tot']}/{s['cap']} enrolled, "
@@ -48,19 +69,27 @@ def describe(state):
 
 def notify(title, msg):
     print(f"NOTIFY: {title}\n{msg}")
-    topic = os.environ.get("NTFY_TOPIC")
-    if not topic:
+    user = os.environ.get("SMTP_USER")
+    password = os.environ.get("SMTP_PASSWORD")
+    if not (user and password):
+        print("SMTP_USER / SMTP_PASSWORD not set; skipping email.")
         return
-    req = urllib.request.Request(f"https://ntfy.sh/{topic}", data=msg.encode(),
-                                 headers={"Title": title, "Priority": "high"})
-    urllib.request.urlopen(req, timeout=15)
+    email = EmailMessage()
+    email["Subject"] = title
+    email["From"] = user
+    email["To"] = os.environ.get("EMAIL_TO") or user
+    email.set_content(msg + f"\n\nQuest: https://quest.pecs.uwaterloo.ca/\nPage: {URL}")
+    host = os.environ.get("SMTP_HOST", "smtp.gmail.com")
+    with smtplib.SMTP_SSL(host, 465, timeout=30) as s:
+        s.login(user, password)
+        s.send_message(email)
 
 
 def main():
     if len(sys.argv) > 1:                      # local testing with saved HTML
         html = Path(sys.argv[1]).read_text()
     else:
-        html = urllib.request.urlopen(URL, timeout=30).read().decode("utf-8", "replace")
+        html = fetch(URL)
 
     sec, reserves = parse(html)
     if sec is None:
