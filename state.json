@@ -1,0 +1,31 @@
+{
+  "open": 0,
+  "sec": {
+    "cap": 70,
+    "tot": 64,
+    "wait_cap": 0,
+    "wait_tot": 0
+  },
+  "reserves": [
+    {
+      "name": "SYDE students",
+      "cap": 30,
+      "tot": 30
+    },
+    {
+      "name": "BME Students",
+      "cap": 15,
+      "tot": 15
+    },
+    {
+      "name": "SYDE MEng students",
+      "cap": 3,
+      "tot": 0
+    },
+    {
+      "name": "Mechatronics Students",
+      "cap": 14,
+      "tot": 11
+    }
+  ]
+}
