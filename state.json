@@ -2,7 +2,7 @@
   "open": 0,
   "sec": {
     "cap": 70,
-    "tot": 62,
+    "tot": 63,
     "wait_cap": 0,
     "wait_tot": 0
   },
@@ -10,7 +10,7 @@
     {
       "name": "SYDE students",
       "cap": 30,
-      "tot": 29
+      "tot": 30
     },
     {
       "name": "BME Students",
